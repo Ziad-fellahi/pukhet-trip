@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phuket Trip — 9 au 27 Janvier 2027 (À 3)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; }
+    header { background: #1e293b; padding: 12px 16px; border-bottom: 1px solid #334155; }
+    header h1 { font-size: 1.05rem; color: #38bdf8; }
+    header p { font-size: 0.8rem; color: #94a3b8; margin-top: 2px; }
+    .filters { display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; background: #0f172a; border-bottom: 1px solid #1e293b; }
+    .btn { border: none; padding: 6px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: 600; cursor: pointer; background: #1e293b; color: #cbd5e1; white-space: nowrap; }
+    .btn.active { background: #38bdf8; color: #0f172a; }
+    #map { flex: 1; width: 100%; min-height: 52vh; }
+    .list { max-height: 32vh; overflow-y: auto; background: #1e293b; padding: 10px 14px; border-top: 1px solid #334155; }
+    .item { padding: 8px 0; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
+    .item:last-child { border-bottom: none; }
+    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+    .title { font-size: 0.88rem; font-weight: 600; }
+    .sub { font-size: 0.75rem; color: #94a3b8; }
+    .budget { background: #020617; padding: 8px 14px; font-size: 0.78rem; color: #34d399; text-align: center; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌴 Phuket Trip — 9 au 27 Janvier (À 3)</h1>
+    <p>QG fixe : Patong Beach (18 nuits) • Horaires cool • 1 950 € / pers. sur place</p>
+  </header>
+
+  <div class="filters">
+    <button class="btn active" onclick="filterSpots('all', this)">Tout (11)</button>
+    <button class="btn" onclick="filterSpots('hq', this)">🏨 QG Patong</button>
+    <button class="btn" onclick="filterSpots('ile', this)">🚤 Îles</button>
+    <button class="btn" onclick="filterSpots('club', this)">🍸 Beach Clubs</button>
+    <button class="btn" onclick="filterSpots('action', this)">🏍️ Sensations</button>
+    <button class="btn" onclick="filterSpots('chill', this)">🏖️ Chill</button>
+  </div>
+
+  <div id="map"></div>
+  <div class="list" id="spot-list"></div>
+  <div class="budget">Budget estimé : ~1 780 € / pers. sur place (marge ~170 €)</div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const spots = [
+      { date: "9-27 Jan", name: "Patong Beach (QG Hôtel + Bangla Road)", cat: "hq", color: "#f59e0b", lat: 7.8965, lng: 98.2965, info: "Base fixe 18 nuits • ~600 €/pers. l'hôtel" },
+      { date: "11 Jan", name: "Phuket Jungle Extreme (Quad + Tyrolienne)", cat: "action", color: "#ef4444", lat: 7.9085, lng: 98.3180, info: "10h30-14h00 • ~45 à 75 €/pers." },
+      { date: "12 Jan", name: "Îles Phi Phi & Maya Bay (Speedboat)", cat: "ile", color: "#06b6d4", lat: 7.6780, lng: 98.7658, info: "8h30-17h00 • Snorkeling + repas • ~40 à 65 €" },
+      { date: "14 Jan", name: "Café del Mar Phuket Beach Club", cat: "club", color: "#a855f7", lat: 7.9554, lng: 98.2825, info: "15h00-22h00 • Sunset • ~30 à 50 € conso" },
+      { date: "15 Jan", name: "Ko Racha Yai & Coral Island (Catamaran)", cat: "ile", color: "#06b6d4", lat: 7.6042, lng: 98.3665, info: "9h30-19h30 • + Cap Promthep • ~50 à 60 €" },
+      { date: "16 Jan", name: "Freedom Beach (Crique sauvage)", cat: "chill", color: "#10b981", lat: 7.8756, lng: 98.2756, info: "11h00-soir • Détente + Night market • ~10 €" },
+      { date: "17 Jan", name: "Stand de tir + Big Buddha & Wat Chalong", cat: "action", color: "#ef4444", lat: 7.8276, lng: 98.3128, info: "11h00-16h30 • Pièce d'identité requise • ~45 à 80 €" },
+      { date: "18 Jan", name: "Yona Beach Club (Bateau-club flottant)", cat: "club", color: "#a855f7", lat: 7.8820, lng: 98.2850, info: "14h00-21h30 • Sea Bed à 3 • ~120 € (80 € conso)" },
+      { date: "20 Jan", name: "Baie de Phang Nga & James Bond Island", cat: "ile", color: "#06b6d4", lat: 8.2745, lng: 98.5012, info: "8h30-17h00 • Kayak dans les grottes • ~40 à 55 €" },
+      { date: "21 Jan", name: "Safari Jet-Ski 4h (Tour des îles)", cat: "action", color: "#ef4444", lat: 7.8160, lng: 98.3420, info: "10h00-14h00 • 2 par jet-ski • ~70 à 95 €/pers." },
+      { date: "22 Jan", name: "Catch Beach Club (Bang Tao)", cat: "club", color: "#a855f7", lat: 7.9942, lng: 98.2918, info: "15h00-00h00 • Soirée DJ • ~45 à 75 € conso" }
+    ];
+
+    const map = L.map('map').setView([7.92, 98.45], 10);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    let markers = [];
+    const hq = [spots[0].lat, spots[0].lng];
+
+    function render(cat) {
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+      const listEl = document.getElementById('spot-list');
+      listEl.innerHTML = '';
+
+      spots.filter(s => cat === 'all' || s.cat === cat).forEach(s => {
+        const marker = L.circleMarker([s.lat, s.lng], {
+          radius: s.cat === 'hq' ? 11 : 8,
+          fillColor: s.color,
+          color: '#ffffff',
+          weight: 2,
+          fillOpacity: 0.95
+        }).addTo(map).bindPopup(`<b>${s.date} — ${s.name}</b><br>${s.info}`);
+        markers.push(marker);
+
+        if (s.cat !== 'hq') {
+          const line = L.polyline([hq, [s.lat, s.lng]], { color: s.color, weight: 1.5, dashArray: '4,6', opacity: 0.6 }).addTo(map);
+          markers.push(line);
+        }
+
+        const div = document.createElement('div');
+        div.className = 'item';
+        div.innerHTML = `<div><div class="title">${s.name}</div><div class="sub">${s.info}</div></div><span class="badge" style="background:${s.color};color:#fff">${s.date}</span>`;
+        div.onclick = () => { map.setView([s.lat, s.lng], 12); marker.openPopup(); };
+        listEl.appendChild(div);
+      });
+    }
+
+    function filterSpots(cat, btn) {
+      document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      render(cat);
+    }
+
+    render('all');
+  </script>
+</body>
+</html>
